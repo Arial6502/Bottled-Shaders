@@ -5,6 +5,7 @@
 
 #include "Backend.h"
 
+#include "AmdRuntime.h"
 #include "D3D12Interop.h"
 #include "ModelScale.h"
 #include "Runtime.h"
@@ -379,6 +380,7 @@ struct NeuralRenderingBackend::State
 	bool InitializeRuntime()
 	{
 		auto& runtime = NeuralRenderingNGX::Runtime::Instance();
+		NeuralRenderingNGX::AmdRuntime::SetQueue(interop.Queue());
 		if (!runtime.Probe() || !runtime.Initialize(interop.Device()))
 			return LatchFailure("runtime initialization", static_cast<HRESULT>(runtime.NgxResult()));
 		logger::info("[NeuralRendering] Runtime initialized version={} appId=0x{:08X} api=0x{:X}",
@@ -1093,8 +1095,10 @@ struct NeuralRenderingBackend::State
 		// Per-category model controls need the control mask, which also turns the automatic skin mask off.
 		// Entering or leaving it changes what the model was asked for, so its history resets, as in TRP.
 		const auto isNeutral = [](float value) { return std::abs(value - 1.0f) <= 1e-4f; };
-		const bool useControlMask = !std::ranges::all_of(inputs.categoryLocalTone, isNeutral) ||
-		                            !std::ranges::all_of(inputs.categoryLocalStructure, isNeutral);
+		// The AMD runtime has no control mask, so there the global strengths apply to every category.
+		const bool useControlMask = !NeuralRenderingNGX::AmdRuntime::IsSupported() &&
+		                            (!std::ranges::all_of(inputs.categoryLocalTone, isNeutral) ||
+										!std::ranges::all_of(inputs.categoryLocalStructure, isNeutral));
 		if (useControlMask &&
 			!GetShader(buildControlMaskCS, buildControlMaskAttempted, kBuildControlMaskPath, "BuildControlMaskCS"))
 			return false;

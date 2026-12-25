@@ -6,6 +6,7 @@
 #include "HDRDisplay.h"
 #include "Hooks.h"
 #include "NeuralRendering.h"
+#include "NeuralRendering/AmdRuntime.h"
 #include "RenderDoc.h"
 #include "ScreenshotFeature.h"
 #include "State.h"
@@ -1615,6 +1616,10 @@ void Upscaling::Upscale()
 		} else if (upscaleMethod == UpscaleMethod::kFSR) {
 			auto& depthStencil = renderer->GetDepthStencilData().depthStencils[RE::RENDER_TARGETS_DEPTHSTENCIL::kMAIN];
 			ID3D11Resource* fsrDepth = runtimeFsrDepthTexture ? runtimeFsrDepthTexture->resource.get() : REX::W32::AsReal(depthStencil.texture);
+			// Neural Rendering seam S1 on AMD: FSR upscales kMAIN in place, so the enhanced frame is copied back into it.
+			auto* mainTexture = REX::W32::AsReal(main.texture);
+			if (auto* enhanced = globals::features::neuralRendering.PrepareUpscaleInput(mainTexture, REX::W32::AsReal(motionVector.texture)); enhanced != mainTexture)
+				globals::d3d::context->CopyResource(mainTexture, enhanced);
 			fidelityFX.Upscale(REX::W32::AsReal(main.texture), fsrDepth, reactiveMaskTexture->resource.get(), transparencyCompositionMaskTexture->resource.get(), REX::W32::AsReal(motionVector.texture), settings.sharpnessFSR);
 		}
 
@@ -1629,7 +1634,9 @@ void Upscaling::PerformUpscaling()
 	TracyD3D11Zone(globals::state->tracyCtx, "Upscaling");
 	Upscale();
 	// Neural Rendering seams S2+S3: After/Separate Upscaling and the Finished Image depth guide, before UpscaleDepth().
-	globals::features::neuralRendering.ResolveUpscaledFrame(sharpenerTexture);
+	auto* upscaledFrame = sharpenerTexture ? sharpenerTexture :
+	                                         NeuralRenderingNGX::AmdRuntime::UpscaledFrame(REX::W32::AsReal(globals::game::renderer->GetRuntimeData().renderTargets[RE::RENDER_TARGETS::kMAIN].texture));
+	globals::features::neuralRendering.ResolveUpscaledFrame(upscaledFrame);
 	UpscaleDepth();
 
 	auto& runtimeData = globals::game::graphicsState->GetRuntimeData();

@@ -600,7 +600,7 @@ struct NeuralRendering : Feature
 private:
 	std::unique_ptr<NeuralRenderingBackend> backend;
 
-	/** @brief Upscaling is loaded and resolves to DLSS this frame (the only upscaler NR runs with). */
+	/** @brief Upscaling is loaded and resolves to an upscaler NR runs with this frame: DLSS, or FSR on the AMD runtime. */
 	bool IsDLSSActive() const;
 	bool IsPlacement(Placement a_placement) const { return settings.placement == static_cast<uint>(a_placement); }
 
@@ -835,7 +835,7 @@ private:
 	bool idle = false;
 	/** Consecutive frames whose latest presence scan held no affected code. */
 	uint32_t unaffectedFrames = 0;
-	/** Whether DLSS was the upscale method last frame; leaving it releases every resource. */
+	/** IsDLSSActive() last frame; leaving that state releases every resource. */
 	bool dlssWasActive = false;
 
 	/** Set by RequestHistoryReset(); consumed by BeginFrame() into resetThisFrame. */

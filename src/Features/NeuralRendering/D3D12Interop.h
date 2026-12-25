@@ -89,6 +89,8 @@ namespace NeuralRenderingNGX
 		[[nodiscard]] std::uint32_t LastResourceFlags() const { return lastResourceFlags_; }
 		/** @brief The private D3D12 device NGX is initialized against. */
 		[[nodiscard]] ID3D12Device* Device() const { return device12_.Get(); }
+		/** @brief The private D3D12 queue, for runtimes that submit their own command lists. */
+		[[nodiscard]] ID3D12CommandQueue* Queue() const { return queue12_.Get(); }
 
 	private:
 		static constexpr std::size_t kCommandContextCount = 3;

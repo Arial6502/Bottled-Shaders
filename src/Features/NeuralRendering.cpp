@@ -1,5 +1,6 @@
 #include "NeuralRendering.h"
 
+#include "NeuralRendering/AmdRuntime.h"
 #include "NeuralRendering/Backend.h"
 #include "NeuralRendering/CategoryPresence.h"
 
@@ -1509,7 +1510,9 @@ void NeuralRendering::PostPostLoad()
 bool NeuralRendering::IsDLSSActive() const
 {
 	const auto& upscaling = globals::features::upscaling;
-	return upscaling.loaded && upscaling.GetUpscaleMethod() == Upscaling::UpscaleMethod::kDLSS;
+	const auto method = upscaling.GetUpscaleMethod();
+	return upscaling.loaded && (method == Upscaling::UpscaleMethod::kDLSS ||
+								   (method == Upscaling::UpscaleMethod::kFSR && NeuralRenderingNGX::AmdRuntime::IsSupported()));
 }
 
 void NeuralRendering::RequestHistoryReset()
@@ -1555,6 +1558,10 @@ void NeuralRendering::BeginFrame()
 	if (dlssWasActive && !dlssActive)
 		DestroyFrameResources();
 	dlssWasActive = dlssActive;
+
+	// Separate Upscaling needs NVIDIA's DLSS Super Resolution for its private pass.
+	if (NeuralRenderingNGX::AmdRuntime::IsSupported() && IsPlacement(Placement::kSeparateUpscaling))
+		settings.placement = static_cast<uint>(Placement::kBeforeUpscaling);
 
 	if (settings.enabled && activePlacement != settings.placement) {
 		if (activePlacement != UINT_MAX && resourcesActive) {

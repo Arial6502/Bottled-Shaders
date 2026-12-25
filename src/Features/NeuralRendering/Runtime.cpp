@@ -1,6 +1,8 @@
 // Derived in part from YtzyFvra/skyrim-community-shaders (feature/dlssnr-vr), GPL-3.0-or-later.
 #include "Runtime.h"
 
+#include "AmdRuntime.h"
+
 #include "Utils/FileSystem.h"
 #include "Utils/Format.h"
 #include "Utils/WinApi.h"
@@ -301,6 +303,10 @@ namespace NeuralRenderingNGX
 
 	bool Runtime::Probe(const std::filesystem::path& explicitPath)
 	{
+		if (AmdRuntime::IsSupported()) {
+			status_ = RuntimeStatus::Ready;
+			return true;
+		}
 		Shutdown();
 		path_ = ResolveRuntimePath(explicitPath);
 		if (path_.empty()) {
@@ -406,6 +412,10 @@ namespace NeuralRenderingNGX
 	{
 		if (!device)
 			return false;
+		if (AmdRuntime::IsSupported()) {
+			status_ = AmdRuntime::Initialize(device, detail_) ? RuntimeStatus::Initialized : RuntimeStatus::InitializationFailed;
+			return status_ == RuntimeStatus::Initialized;
+		}
 		if (status_ == RuntimeStatus::Initialized && device_ != device)
 			Shutdown();
 		if (!module_ && !Probe())
@@ -514,6 +524,9 @@ namespace NeuralRenderingNGX
 	{
 		if (status_ != RuntimeStatus::Initialized || !commandList || !color || !depth || !motionVectors || !output)
 			return false;
+		if (AmdRuntime::IsSupported())
+			return AmdRuntime::Execute(color, depth, motionVectors, output, colorWidth, colorHeight, guideWidth, guideHeight,
+				motionVectorScaleX, motionVectorScaleY, tuning, reset, depthInverted, detail_);
 		auto* parameters = static_cast<NVSDK_NGX_Parameter*>(parameters_);
 		auto create = reinterpret_cast<CreateFeature>(GetProcAddress(static_cast<HMODULE>(module_), "NVSDK_NGX_D3D12_CreateFeature"));
 		auto evaluate = reinterpret_cast<EvaluateFeature>(GetProcAddress(static_cast<HMODULE>(module_), "NVSDK_NGX_D3D12_EvaluateFeature"));
