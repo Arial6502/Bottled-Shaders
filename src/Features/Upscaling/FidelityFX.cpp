@@ -9,6 +9,7 @@
 #include "../HDRDisplay.h"
 #include "../Upscaling.h"
 #include "DX12SwapChain.h"
+#include "FidelityFX/Rdna3FrameGen.h"
 
 ffxFunctions ffxModule;
 
@@ -88,7 +89,7 @@ void FidelityFX::LoadFFX()
 	EnsureFidelityFxDllDirectory(pluginDir);
 
 	const auto loaderPath = pluginDir / "amd_fidelityfx_loader_dx12.dll";
-	const auto frameGenerationPath = pluginDir / "amd_fidelityfx_framegeneration_dx12.dll";
+	const auto frameGenerationPath = Rdna3FrameGen::SelectProvider(pluginDir / "amd_fidelityfx_framegeneration_dx12.dll");
 	const auto runtimeUpscalerPath = pluginDir / RuntimeUpscalerDllName;
 
 	FidelityFX::dllVersions = Util::EnumerateDllVersions(pluginDir);
@@ -177,7 +178,7 @@ void FidelityFX::SetupFrameGeneration()
 	ffx::CreateBackendDX12Desc backendDesc{};
 	backendDesc.device = swapChain.d3d12Device.get();
 
-	if (ffx::CreateContext(frameGenContext, nullptr, createFg, backendDesc) != ffx::ReturnCode::Ok)
+	if (Rdna3FrameGen::CreateContext(frameGenContext, createFg, backendDesc) != ffx::ReturnCode::Ok)
 		logger::critical("[FidelityFX] Failed to create frame generation context!");
 }
 
