@@ -1451,7 +1451,7 @@ float BorrowedLayerHeight(uint layer, Texture2D<float4> colorTexture, Texture2D<
 #		if !defined(TRUE_PBR)
 		else
 		{
-			height = ExtendedMaterials::TerrainParallaxTexSample(colorTexture, coords, mipLevel, sharedOffset, layer).w - 0.5;
+			height = ExtendedMaterials::TerrainColorHeight(colorTexture, coords, mipLevel, sharedOffset, layer) - 0.5;
 		}
 #		endif
 	}
@@ -1616,11 +1616,7 @@ PS_OUTPUT main(PS_INPUT input, bool frontFace : SV_IsFrontFace)
 #	endif
 	const bool inReflection = Permutation::ExtraShaderDescriptor & Permutation::ExtraFlags::InReflection;
 
-#	if defined(LIGHT_LIMIT_FIX)
-	const float3 worldEyePosition = LightLimitFix::GetWorldEyePosition();
-#	else
-	const float3 worldEyePosition = FrameBuffer::CameraPosAdjust.xyz;
-#	endif
+	const float3 worldEyePosition = SharedData::GetWorldEyePosition();
 
 	float nearFactor = smoothstep(4096.0 * 2.5, 0.0, viewPosition.z);
 
@@ -2760,7 +2756,7 @@ PS_OUTPUT main(PS_INPUT input, bool frontFace : SV_IsFrontFace)
 		const float3 absolutePosition = input.WorldPosition.xyz + FrameBuffer::CameraPosAdjust.xyz;
 		float groundZ;
 		float3 groundNormal;
-		[branch] if (LodTerrainElevation(absolutePosition.xy, groundZ, groundNormal))
+		[branch] if (!LodTerrainHidden(absolutePosition.xy) && LodTerrainElevation(absolutePosition.xy, groundZ, groundNormal))
 		{
 			// A face parallel to the ground meets it along its edges, not across its area: measured by height, a full
 			// band would cover a flat rock lying on the ground, so faces within ~8 degrees of the ground get a quarter of
@@ -3311,7 +3307,7 @@ PS_OUTPUT main(PS_INPUT input, bool frontFace : SV_IsFrontFace)
 	float skylightingSpecularFadeOut = Skylighting::GetHorizontalFadeOutFactor(positionMSSkylight);
 #	endif
 
-	float4 waterData = SharedData::GetWaterData(input.WorldPosition.xyz, worldEyePosition);
+	float4 waterData = SharedData::GetWaterData(input.WorldPosition.xyz);
 	float waterHeight = waterData.w;
 
 #	if defined(SNOW_COVER)
@@ -3547,7 +3543,7 @@ PS_OUTPUT main(PS_INPUT input, bool frontFace : SV_IsFrontFace)
 	if (skinEnabled && skinWetness > 0.0f)
 		wetnessBaseNormal = skinWetNormal;
 #		endif
-	WetnessEffects::SurfaceWetnessState wetnessState = WetnessEffects::GetSurfaceWetnessState(input.WorldPosition.xyz, wetnessRipplePosition, wetnessPuddlePosition, wetnessBaseNormal, vertexNormal.xyz, waterHeight, wetnessOcclusion, nearFactor, rainWetnessOverride, rainWetnessAdd, enableWetnessPuddleEffects, enableWetnessRainFlowEffects, wetnessRainFlow, parallaxSurfaceHeight, worldEyePosition.xy - FrameBuffer::CameraPosAdjust.xy);
+	WetnessEffects::SurfaceWetnessState wetnessState = WetnessEffects::GetSurfaceWetnessState(input.WorldPosition.xyz, wetnessRipplePosition, wetnessPuddlePosition, wetnessBaseNormal, vertexNormal.xyz, waterHeight, wetnessOcclusion, nearFactor, rainWetnessOverride, rainWetnessAdd, enableWetnessPuddleEffects, enableWetnessRainFlowEffects, wetnessRainFlow, parallaxSurfaceHeight);
 
 #		if defined(CS_SKIN_SHADING)
 	if (skinEnabled) {
@@ -3683,7 +3679,7 @@ PS_OUTPUT main(PS_INPUT input, bool frontFace : SV_IsFrontFace)
 
 #	if defined(VOLUMETRIC_SHADOWS)
 	if (inWorld && !inReflection && ShadowSampling::HasDirectionalShadows() && windowVisibility > 0)
-		dirSoftShadow = ShadowSampling::GetLightingShadow(input.WorldPosition.xyz, worldEyePosition, dirVSMDetailedShadow);
+		dirSoftShadow = ShadowSampling::GetLightingShadow(input.WorldPosition.xyz, dirVSMDetailedShadow);
 #	endif
 
 	float dirDetailedShadow = 1.0;
@@ -4133,7 +4129,7 @@ PS_OUTPUT main(PS_INPUT input, bool frontFace : SV_IsFrontFace)
 		float shadowComponent = 1.0;
 		[branch] if (light.lightFlags & LightLimitFix::LightFlags::LocalShadow)
 		{
-			shadowComponent = LightLimitFix::GetLocalShadow(LinearSampler, light.localShadowIndex, localShadowPosition, worldEyePosition, normalizedLightDirection, localShadowSkinned, screenNoise);
+			shadowComponent = LightLimitFix::GetLocalShadow(LinearSampler, light.localShadowIndex, localShadowPosition, LightLimitFix::GetWorldEyePosition(), normalizedLightDirection, localShadowSkinned, screenNoise);
 			lightShadow *= shadowComponent;
 		}
 		else if (Permutation::PixelShaderDescriptor & Permutation::LightingFlags::DefShadow)
@@ -4150,7 +4146,7 @@ PS_OUTPUT main(PS_INPUT input, bool frontFace : SV_IsFrontFace)
 #			if defined(LIGHT_BLEED_FIX)
 		[branch] if (light.lightFlags & LightBleedFix::LightFlag)
 		{
-			const float lightBleedVisibility = LightBleedFix::GetVisibility(light.positionWS.xyz, input.WorldPosition.xyz, worldEyePosition, SampColorSampler);
+			const float lightBleedVisibility = LightBleedFix::GetVisibility(light.positionWS.xyz, input.WorldPosition.xyz, LightLimitFix::GetWorldEyePosition(), SampColorSampler);
 			shadowComponent *= lightBleedVisibility;
 			lightShadow *= lightBleedVisibility;
 		}
@@ -4730,7 +4726,7 @@ PS_OUTPUT main(PS_INPUT input, bool frontFace : SV_IsFrontFace)
 		float3 vanillaFogColor = fogColor;
 		float vanillaFogFactor = fogFactor;
 		if (SharedData::exponentialHeightFogSettings.enabled) {
-			float4 exponentialHeightFog = ExponentialHeightFog::GetExponentialHeightFogInternal(input.WorldPosition.xyz, FrameBuffer::CameraPosAdjust.xyz, fogColor, true, float4(input.Position.xy * FrameBuffer::DynamicResolutionParams2.xy, input.Position.z, 1), !inReflection);
+			float4 exponentialHeightFog = ExponentialHeightFog::GetExponentialHeightFogInternal(input.WorldPosition.xyz, SharedData::GetWorldEyePosition(), fogColor, true, float4(input.Position.xy * FrameBuffer::DynamicResolutionParams2.xy, input.Position.z, 1), !inReflection);
 			fogColor = exponentialHeightFog.xyz;
 			fogFactor = exponentialHeightFog.w;
 		}

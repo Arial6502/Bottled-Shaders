@@ -50,6 +50,8 @@ namespace SharedData
 		float RcpPreExposure;
 		float PreviousPreExposure;
 		float PreExposureHistoryRatio;
+		float3 WorldEyePosition;  // Eye of the main world view
+		bool FirstPersonView;     // The first-person pass is drawing
 	};
 
 	struct GrassLightingSettings
@@ -1032,21 +1034,23 @@ namespace SharedData
 		return float4(color, z - blendedAbove);
 	}
 
-	// Returns water data for the tile containing worldPosition (camera-relative XY).
-	float4 GetWaterData(float3 worldPosition, float3 eyePosition)
+	/** @brief Offset from camera-relative to absolute positions. The first-person pass rebases CameraPosAdjust near the world origin. */
+	float3 GetWorldEyePosition()
 	{
-		// floor keeps negative coordinates and cell borders exact
-		float2 cellPosition = (worldPosition.xy + eyePosition.xy) / 4096.0;
-		float2 cellFloor = floor(cellPosition);
-		float2 cellFrac = cellPosition - cellFloor;
-		int2 cellInt = (int2)(cellFloor - floor(eyePosition.xy / 4096.0)) + 2;  // 5x5 cell grid
-
-		return BlendWaterData(cellInt, cellFrac, worldPosition.z);
+		return FirstPersonView ? WorldEyePosition : FrameBuffer::CameraPosAdjust.xyz;
 	}
 
+	// Returns water data for the tile containing worldPosition (camera-relative XY).
 	float4 GetWaterData(float3 worldPosition)
 	{
-		return GetWaterData(worldPosition, FrameBuffer::CameraPosAdjust.xyz);
+		// floor keeps negative coordinates and cell borders exact
+		const float2 eyePosition = GetWorldEyePosition().xy;
+		float2 cellPosition = (worldPosition.xy + eyePosition) / 4096.0;
+		float2 cellFloor = floor(cellPosition);
+		float2 cellFrac = cellPosition - cellFloor;
+		int2 cellInt = (int2)(cellFloor - floor(eyePosition / 4096.0)) + 2;  // 5x5 cell grid
+
+		return BlendWaterData(cellInt, cellFrac, worldPosition.z);
 	}
 
 	float3 GetAmbient(float3 normal)

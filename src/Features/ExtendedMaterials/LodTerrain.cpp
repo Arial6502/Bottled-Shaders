@@ -17,6 +17,10 @@ namespace
 	constexpr uint8_t kNoSlice = 0xFF;
 	constexpr uint32_t kQuadPbr = 1;        // EM_LOD_TERRAIN_QUAD_PBR
 	constexpr uint32_t kQuadDisplaced = 2;  // EM_LOD_TERRAIN_QUAD_DISPLACED
+	/// Palette height of a layer without relief (EM_TERRAIN_NEUTRAL_HEIGHT).
+	constexpr uint8_t kNeutralHeight = 128;
+	/// Alpha of a diffuse that stores no height.
+	constexpr uint8_t kOpaqueAlpha = 255;
 
 	constexpr uint32_t Tag(const char (&s)[5])
 	{
@@ -177,12 +181,13 @@ namespace
 		// The diffuse alpha is the layer's height for the bake's height blend. A PBR set's height is its displacement
 		// map (slot 3) scaled about 0.5 by displacementScale, and 0.5 (no relief) without one, as loaded terrain reads it;
 		// a Terrain Helper displacement map replaces a legacy set's.
+		// A legacy diffuse opaque down to its 1x1 mip holds no height either (TerrainColorHeight).
 		pbr = {};
 		if (const auto* pbrData = globals::features::truePBR.GetPBRTextureSetData(textureSet)) {
 			const char* heightPath = textureSet->GetTexturePath(static_cast<RE::BSTextureSet::Texture>(3));
 			const auto height = heightPath && *heightPath ? DecodeTexture(heightPath) : std::vector<uint8_t>{};
 			for (size_t i = 3; i < pixels.size(); i += 4)
-				pixels[i] = height.size() == pixels.size() ? static_cast<uint8_t>(std::clamp(128.0f + (height[i - 3] - 128.0f) * pbrData->displacementScale, 0.0f, 255.0f)) : 128;
+				pixels[i] = height.size() == pixels.size() ? static_cast<uint8_t>(std::clamp(128.0f + (height[i - 3] - 128.0f) * pbrData->displacementScale, 0.0f, 255.0f)) : kNeutralHeight;
 
 			const char* rmaosPath = textureSet->GetTexturePath(static_cast<RE::BSTextureSet::Texture>(5));
 			const auto rmaos = rmaosPath && *rmaosPath ? DecodeTexture(rmaosPath) : std::vector<uint8_t>{};
@@ -195,6 +200,9 @@ namespace
 				for (size_t i = 3; i < pixels.size(); i += 4)
 					pixels[i] = height[i - 3];
 			}
+		} else if (pixels.back() == kOpaqueAlpha) {
+			for (size_t i = 3; i < pixels.size(); i += 4)
+				pixels[i] = kNeutralHeight;
 		}
 		specularExponent = GetSpecularExponent(landTexture, textureSet);
 
@@ -412,6 +420,28 @@ void LodTerrain::ClearSlot(int32_t x, int32_t y)
 	context->UpdateSubresource(data->resource.get(), 0, &quadBox, texels.data(), 4 * 16, 0);
 }
 
+void LodTerrain::UpdateHiddenQuads()
+{
+	std::memset(cbData.HiddenQuads, 0, sizeof(cbData.HiddenQuads));
+	Util::ForEachGridCell([this](RE::TESObjectCELL& cell, int32_t x, int32_t y) {
+		constexpr uint32_t kQuadMask = 0xF;
+		// The grid follows the player and the window the camera: a cell outside the window would wrap onto another's slot.
+		if (x < corner[0] || x >= corner[0] + kCells || y < corner[1] || y >= corner[1] + kCells)
+			return;
+		if (const auto* exterior = cell.GetCoordinates()) {
+			const uint32_t slotX = static_cast<uint32_t>(x & (kCells - 1));
+			cbData.HiddenQuads[y & (kCells - 1)][slotX / kHiddenCellsPerWord] |= (exterior->landHideFlags.underlying() & kQuadMask) << (slotX % kHiddenCellsPerWord * 4);
+		}
+	});
+}
+
+bool LodTerrain::QuadHidden(int32_t quadX, int32_t quadY) const
+{
+	const uint32_t slotX = static_cast<uint32_t>((quadX >> 1) & (kCells - 1));
+	const uint32_t bit = slotX % kHiddenCellsPerWord * 4 + (quadY & 1) * 2 + (quadX & 1);
+	return (cbData.HiddenQuads[(quadY >> 1) & (kCells - 1)][slotX / kHiddenCellsPerWord] >> bit) & 1;
+}
+
 void LodTerrain::Update()
 {
 	if (!data)
@@ -491,6 +521,7 @@ void LodTerrain::Update()
 		cbData.Window = float4(static_cast<float>(corner[0] * kCellUnits), static_cast<float>(corner[1] * kCellUnits), 1.0f, LandTilesPerQuad());
 		cbData.Cell[0] = corner[0];
 		cbData.Cell[1] = corner[1];
+		UpdateHiddenQuads();
 	} else {
 		cbData.Window.z = 0.0f;
 	}
