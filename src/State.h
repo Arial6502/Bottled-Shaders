@@ -454,6 +454,7 @@ public:
 		IsSun = 1 << 4,
 		SuppressExternalEmittance = 1 << 5,
 		AdditiveLighting = 1 << 6,
+		// Eyes, lashes and brows.
 		IsEye = 1 << 7,
 		NoSnow = 1 << 8,
 		NoFoliageTint = 1 << 9,
@@ -580,7 +581,10 @@ public:
 
 		// Interior Sun window glow scale for the current lighting draw; 1 leaves emittance unchanged.
 		float MaterialEmissiveMultiplier = 1.0f;
-		float PerShaderPadding[3]{};
+		// The game's decal depth offset while the vertex shader applies it, 0 otherwise (ReverseZ::UpdateDecalOffset).
+		float DecalDepthOffset = 0.0f;
+		float DecalDepthLimit = 0.0f;
+		float PerShaderPadding{};
 
 		bool operator==(const PermutationCB& other) const
 		{
@@ -591,7 +595,8 @@ public:
 			       EffectRadius == other.EffectRadius && BaseTextureIsWorking == other.BaseTextureIsWorking && RenderToUI == other.RenderToUI &&
 			       GrassCanopyHeight == other.GrassCanopyHeight &&
 			       std::equal(std::begin(HeightPyramidSlices), std::end(HeightPyramidSlices), std::begin(other.HeightPyramidSlices)) &&
-			       MaterialEmissiveMultiplier == other.MaterialEmissiveMultiplier;
+			       MaterialEmissiveMultiplier == other.MaterialEmissiveMultiplier &&
+			       DecalDepthOffset == other.DecalDepthOffset && DecalDepthLimit == other.DecalDepthLimit;
 		}
 	};
 	STATIC_ASSERT_ALIGNAS_16(PermutationCB);

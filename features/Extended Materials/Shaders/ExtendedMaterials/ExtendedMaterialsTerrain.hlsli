@@ -3,6 +3,12 @@
 #ifndef EXTENDED_MATERIALS_TERRAIN_HLSLI
 #define EXTENDED_MATERIALS_TERRAIN_HLSLI
 
+#if defined(EM_VT_BAKE)
+/// UV derivatives of the pixel, for a mip per height texture (TerrainParallaxTexSample).
+static float2 terrainUvDdx = 0.0;
+static float2 terrainUvDdy = 0.0;
+#endif
+
 // Shared mip for all six landscape layers from color-map UV derivatives.
 // maxTexDim is for POM step sizing (one GetDimensions).
 void InitializeTerrainMipLevels(float2 coords, out float mipLevels[6], out float maxTexDim)
@@ -13,10 +19,23 @@ void InitializeTerrainMipLevels(float2 coords, out float mipLevels[6], out float
 	float mip = GetMipLevelFromDims(coords, textureDims);
 	[unroll] for (uint i = 0; i < 6; i++)
 		mipLevels[i] = mip;
+#if defined(EM_VT_BAKE)
+	terrainUvDdx = ddx(coords);
+	terrainUvDdy = ddy(coords);
+#endif
 }
 
 inline float4 TerrainParallaxTexSample(Texture2D tex, float2 uv, float mipLevel, StochasticOffsets sharedOffset, uint layerIndex)
 {
+#if defined(EM_VT_BAKE)
+	// The shared mip follows the size of layer 0's texture, which differs between quads; a page takes each texture's own.
+	float2 dims;
+	tex.GetDimensions(dims.x, dims.y);
+#	if !defined(TRUE_PBR)
+	dims /= 2.0;  // as GetMipLevelFromDims
+#	endif
+	mipLevel = GetMipLevelFromTexelGradients(terrainUvDdx * dims, terrainUvDdy * dims);
+#endif
 #if defined(TERRAIN_VARIATION)
 	return StochasticEffectParallax(tex, SampTerrainParallaxSampler, uv, mipLevel, sharedOffset);
 #else
@@ -225,15 +244,22 @@ void ProcessTerrainHeightWeights(TerrainHeightBlend blend, float heights[6], out
 
 #endif
 
+/// Height of each engine layer at coords, 0 for a layer under the weight floor or the gate.
+void SampleTerrainHeights(float2 coords, float mipLevels[6], DisplacementParams params[6], float layerGateThreshold, float4 w1, float2 w2, StochasticOffsets sharedOffset, out float heights[6])
+{
+	[unroll] for (uint i = 0; i < 6; i++)
+		heights[i] = 0;
+
+	EM_TERRAIN_FOREACH_LAYER(EM_TERRAIN_LAYER_SCALAR)
+}
+
 /// Blended landscape height at coords with a prepared blend (PrepareTerrainHeightBlend of the same w1, w2).
 float GetTerrainHeightPrepared(float screenNoise, PS_INPUT input, float2 coords, float mipLevels[6], DisplacementParams params[6], TerrainHeightBlend blend, float4 w1, float2 w2,
 	StochasticOffsets sharedOffset,
 	out float weights[6])
 {
-	float layerGateThreshold = blend.layerGateThreshold;
-	float heights[6] = { 0, 0, 0, 0, 0, 0 };
-
-	EM_TERRAIN_FOREACH_LAYER(EM_TERRAIN_LAYER_SCALAR)
+	float heights[6];
+	SampleTerrainHeights(coords, mipLevels, params, blend.layerGateThreshold, w1, w2, sharedOffset, heights);
 
 	float total = 0.0;
 	ProcessTerrainHeightWeights(blend, heights, weights, total);

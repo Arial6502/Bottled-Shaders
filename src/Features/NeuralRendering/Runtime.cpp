@@ -299,8 +299,6 @@ namespace NeuralRenderingNGX
 		return instance;
 	}
 
-	Runtime::~Runtime() { Shutdown(); }
-
 	bool Runtime::Probe(const std::filesystem::path& explicitPath)
 	{
 		if (AmdRuntime::IsSupported()) {

@@ -176,6 +176,8 @@ namespace SharedData
 
 		float WallRainTrailLength;
 		float3 WallRainPad;
+
+		float4 LoadedArea;  // xy: world centre of the loaded cells, z: half their side
 	};
 
 	struct SkylightingSettings
@@ -543,14 +545,13 @@ namespace SharedData
 		uint Enable;
 		uint EnableGGX;
 		uint EnableDynamicCubemapsConversion;
-		uint EnableEyeSpecialHandling;
 		float RoughnessMultiplier;
 		float SpecularRoughnessBlend;
 		float BaseF0Multiplier;
 		float MinF0;
 		float CubemapToF0Multiplier;
 		float ComplexMaterialF0Multiplier;
-		float2 pad;
+		float3 pad;
 	};
 
 	struct SnowCoverSettings
@@ -863,7 +864,8 @@ namespace SharedData
 	{
 		uint ReplaceAmbient;
 		float AmbientKept;
-		float2 pad;
+		float Cover;  // the ambient is replaced over saturate(Cover - distance * Fade) of a pixel
+		float Fade;
 	};
 
 	struct ProceduralSunSettings
@@ -995,6 +997,12 @@ namespace SharedData
 		return GetScreenDepth(depth);
 	}
 
+	// Share of the game's ambient Radiance Cascades leaves at a camera-relative position; whole again past the reach of an interior's voxel layer.
+	float GetAmbientKept(float3 positionMS)
+	{
+		return lerp(1.0, radianceCascadesSettings.AmbientKept, saturate(radianceCascadesSettings.Cover - length(positionMS) * radianceCascadesSettings.Fade));
+	}
+
 	static const float WaterBlendWidth = 0.25;
 	static const float WaterBlendRange = 128.0;
 
@@ -1025,15 +1033,20 @@ namespace SharedData
 	}
 
 	// Returns water data for the tile containing worldPosition (camera-relative XY).
-	float4 GetWaterData(float3 worldPosition)
+	float4 GetWaterData(float3 worldPosition, float3 eyePosition)
 	{
 		// floor keeps negative coordinates and cell borders exact
-		float2 cellPosition = (worldPosition.xy + FrameBuffer::CameraPosAdjust.xy) / 4096.0;
+		float2 cellPosition = (worldPosition.xy + eyePosition.xy) / 4096.0;
 		float2 cellFloor = floor(cellPosition);
 		float2 cellFrac = cellPosition - cellFloor;
-		int2 cellInt = (int2)(cellFloor - floor(FrameBuffer::CameraPosAdjust.xy / 4096.0)) + 2;  // 5x5 cell grid
+		int2 cellInt = (int2)(cellFloor - floor(eyePosition.xy / 4096.0)) + 2;  // 5x5 cell grid
 
 		return BlendWaterData(cellInt, cellFrac, worldPosition.z);
+	}
+
+	float4 GetWaterData(float3 worldPosition)
+	{
+		return GetWaterData(worldPosition, FrameBuffer::CameraPosAdjust.xyz);
 	}
 
 	float3 GetAmbient(float3 normal)
