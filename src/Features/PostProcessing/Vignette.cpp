@@ -126,7 +126,7 @@ void Vignette::Draw(TextureInfo& inout_tex)
 	res = Util::ConvertToDynamic(res);
 	VignetteCB data = {
 		.settings = effective,
-		.AspectRatio = res.y / res.x / effective.Anamorphism,
+		.AspectRatio = res.y / res.x / std::clamp(effective.Anamorphism, 0.1f, 1.f),
 		.RcpDynRes = float2(1.f) / res
 	};
 	vignetteCB->Update(data);
