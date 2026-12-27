@@ -178,11 +178,11 @@ void DX12SwapChain::RecreateWrappedResources(const DXGI_SWAP_CHAIN_DESC1& desc)
 
 	// Build both replacements before releasing the active resources so a failed
 	// allocation cannot leave the proxy with only half of its interop textures.
-	auto newSwapChainBuffer = std::make_unique<WrappedResource>(texDesc11, d3d11Device.get(), d3d12Device.get());
+	auto newSwapChainBuffer = std::make_unique<WrappedResource>(texDesc11, d3d11Device.get(), d3d12Device.get(), "DX12SwapChain::SwapChainBuffer");
 
 	// UI buffer uses R8G8B8A8_UNORM - vanilla UI is SDR and 8-bit precision
 	texDesc11.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-	auto newUiBuffer = std::make_unique<WrappedResource>(texDesc11, d3d11Device.get(), d3d12Device.get());
+	auto newUiBuffer = std::make_unique<WrappedResource>(texDesc11, d3d11Device.get(), d3d12Device.get(), "DX12SwapChain::UIBuffer");
 
 	delete swapChainBufferWrapped;
 	delete uiBufferWrapped;
@@ -192,6 +192,9 @@ void DX12SwapChain::RecreateWrappedResources(const DXGI_SWAP_CHAIN_DESC1& desc)
 	const float clearColor[4]{};
 	d3d11Context->ClearRenderTargetView(swapChainBufferWrapped->rtv, clearColor);
 	d3d11Context->ClearRenderTargetView(uiBufferWrapped->rtv, clearColor);
+
+	// Inputs prepared for the old buffers must not be interpolated into the new ones.
+	globals::features::upscaling.frameGenerationPrepared = false;
 }
 
 DXGISwapChainProxy* DX12SwapChain::GetSwapChainProxy()
@@ -246,14 +249,26 @@ HRESULT DX12SwapChain::ResizeBuffers(UINT bufferCount, UINT width, UINT height, 
 	// before CS records another copy.
 	swapChainBuffers[0] = nullptr;
 	swapChainBuffers[1] = nullptr;
+	const auto acquireBackBuffers = [&] {
+		HRESULT bufferResult = S_OK;
+		for (UINT i = 0; i < effectiveBufferCount && SUCCEEDED(bufferResult); i++)
+			bufferResult = swapChain->GetBuffer(i, IID_PPV_ARGS(swapChainBuffers[i].put()));
+		frameIndex = swapChain->GetCurrentBackBufferIndex();
+		return bufferResult;
+	};
 	const HRESULT result = swapChain->ResizeBuffers(effectiveBufferCount, width, height, format, flags);
-	if (FAILED(result))
+	if (FAILED(result)) {
+		// The old buffers are still the live ones, unless the device is gone; Present checks for that.
+		acquireBackBuffers();
 		return result;
+	}
 
 	DXGI_SWAP_CHAIN_DESC1 resizedDesc{};
 	const HRESULT descResult = swapChain->GetDesc1(&resizedDesc);
-	if (FAILED(descResult))
+	if (FAILED(descResult)) {
+		acquireBackBuffers();
 		return descResult;
+	}
 
 	const bool wrappedResourcesChanged = resizedDesc.Width != swapChainDesc.Width ||
 	                                     resizedDesc.Height != swapChainDesc.Height ||
@@ -262,14 +277,16 @@ HRESULT DX12SwapChain::ResizeBuffers(UINT bufferCount, UINT width, UINT height, 
 		RecreateWrappedResources(resizedDesc);
 	swapChainDesc = resizedDesc;
 
-	DX::ThrowIfFailed(swapChain->GetBuffer(0, IID_PPV_ARGS(swapChainBuffers[0].put())));
-	DX::ThrowIfFailed(swapChain->GetBuffer(1, IID_PPV_ARGS(swapChainBuffers[1].put())));
-	frameIndex = swapChain->GetCurrentBackBufferIndex();
+	DX::ThrowIfFailed(acquireBackBuffers());
 	return S_OK;
 }
 
 HRESULT DX12SwapChain::Present(UINT SyncInterval, UINT Flags)
 {
+	// Null only when a failed resize could not get its buffers back.
+	if (!swapChainBuffers[frameIndex])
+		return DXGI_ERROR_DEVICE_REMOVED;
+
 	auto& upscaling = globals::features::upscaling;
 	auto* ui = globals::game::ui;
 	const bool presenting = !(Flags & DXGI_PRESENT_TEST);
@@ -625,10 +642,10 @@ void DX12SwapChain::CreateSharedResources()
 	D3D11_TEXTURE2D_DESC texDesc{};
 	REX::W32::AsReal(main.texture)->GetDesc(&texDesc);
 	texDesc.Format = DXGI_FORMAT_R32_FLOAT;
-	depthBufferShared12 = new WrappedResource(texDesc, d3d11Device.get(), d3d12Device.get());
+	depthBufferShared12 = new WrappedResource(texDesc, d3d11Device.get(), d3d12Device.get(), "DX12SwapChain::DepthBufferShared");
 
 	// Create motion vector buffer
 	auto& motionVector = renderer->GetRuntimeData().renderTargets[RE::RENDER_TARGETS::kMOTION_VECTOR];
 	REX::W32::AsReal(motionVector.texture)->GetDesc(&texDesc);
-	motionVectorBufferShared12 = new WrappedResource(texDesc, d3d11Device.get(), d3d12Device.get());
+	motionVectorBufferShared12 = new WrappedResource(texDesc, d3d11Device.get(), d3d12Device.get(), "DX12SwapChain::MotionVectorBufferShared");
 }

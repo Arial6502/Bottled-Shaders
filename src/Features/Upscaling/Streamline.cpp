@@ -549,7 +549,12 @@ void Streamline::EvaluateDLSS(sl::ViewportHandle vp,
 	if (state->frameAnnotations)
 		state->EndPerfEvent();
 
-	if (evalResult != sl::Result::eOk) {
+	if (evalResult == sl::Result::eWarnOutOfVRAM) {
+		// The output is still valid.
+		static Util::OnceFlag vramWarningLogged;
+		if (vramWarningLogged.First())
+			logger::warn("[Streamline] DLSS ran, but video memory is over budget");
+	} else if (evalResult != sl::Result::eOk) {
 		static Util::OnceFlag evalErrorLogged;
 		if (evalErrorLogged.First())
 			logger::error("[Streamline] slEvaluateFeature failed result={}", (int)evalResult);
