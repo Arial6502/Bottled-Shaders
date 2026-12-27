@@ -196,7 +196,7 @@ namespace
 		const std::string description = ToUpperAscii(stl::utf16_to_utf8(wideDescription).value_or(""));
 
 		// Pre-RDNA "HD"-branded GCN cards (e.g. "Radeon HD 7970") fall in the same 7000-7999
-		// numeric range as RX 7000 without being FSR 4.1.1-capable; reject them before the scan.
+		// numeric range as RX 7000 without being FSR 4-capable; reject them before the scan.
 		if (description.find("RADEON HD") != std::string::npos ||
 			description.find("PRO WX") != std::string::npos ||
 			description.find("FIREPRO") != std::string::npos)
@@ -214,7 +214,7 @@ namespace
 		}
 
 		// Only accept explicit discrete RDNA3 dies here, never a bare "RDNA 3"/"RDNA3" marker --
-		// that also matches RDNA3 integrated GPUs, which FSR 4.1.1 does not support.
+		// that also matches RDNA3 integrated GPUs, only some of which support FSR 4.
 		if (description.find("NAVI31") != std::string::npos ||
 			description.find("NAVI 31") != std::string::npos ||
 			description.find("NAVI32") != std::string::npos ||
@@ -385,6 +385,8 @@ namespace
 
 		const auto resultCount = std::min<size_t>(versionIds.size(), returnedVersionCount);
 
+		// The exact version wins, else the newest later one of the same major version.
+		uint32_t newestVersion = 0;
 		for (size_t i = 0; i < resultCount; ++i) {
 			const std::string versionName = versionNames[i] ? versionNames[i] : "";
 			if (versionIds[i] == a_requestedVersion ||
@@ -394,9 +396,16 @@ namespace
 				a_versionName = versionName;
 				return true;
 			}
+
+			const uint32_t version = RuntimeProviderVersion(versionName);
+			if (version > newestVersion && RuntimeProviderMatchesVersion(versionIds[i], versionName, a_requestedVersion)) {
+				newestVersion = version;
+				a_versionId = versionIds[i];
+				a_versionName = versionName;
+			}
 		}
 
-		return false;
+		return newestVersion != 0;
 	}
 
 	std::string FfxCreateResultText(bool a_attempted, ffxReturnCode_t a_result)

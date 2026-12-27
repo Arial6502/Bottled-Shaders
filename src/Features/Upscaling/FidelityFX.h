@@ -111,9 +111,9 @@ public:
 	bool IsNvidiaAdapterDetected() const;
 	/** @brief True if the runtime upscaler DLL was found and loaded. */
 	bool IsRuntimeUpscalerPresent() const;
-	/** @brief Classifies an adapter's FSR 4.1.1 eligibility from its DXGI description. */
+	/** @brief Classifies an adapter's FSR 4.1.2 eligibility from its DXGI description. */
 	static Fsr4AdapterSupport GetFsr4AdapterSupport(const DXGI_ADAPTER_DESC& a_adapterDesc);
-	/** @brief Classifies the active adapter's FSR 4.1.1 eligibility. */
+	/** @brief Classifies the active adapter's FSR 4.1.2 eligibility. */
 	Fsr4AdapterSupport GetFsr4AdapterSupport() const;
 	/** @brief True if the active adapter qualifies for the one-shot runtime-FSR4 migration. */
 	bool IsRuntimeFsr4AutoEligible() const;

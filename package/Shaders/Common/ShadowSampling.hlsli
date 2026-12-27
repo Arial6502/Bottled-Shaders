@@ -127,7 +127,7 @@ namespace ShadowSampling
 
 #	if defined(TERRAIN_SHADOWS)
 		// Water's 128-unit ray spans about one heightmap texel: one column lookup at its middle serves every step's height.
-		TerrainShadows::ShadowColumn terrainColumn = TerrainShadows::GetShadowColumn((startPosition.xy + endPosition.xy) * 0.5 + FrameBuffer::CameraPosAdjust.xy, LinearSampler);
+		TerrainShadows::ShadowColumn terrainColumn = TerrainShadows::GetShadowColumn((startPosition.xy + endPosition.xy) * 0.5 + SharedData::GetWorldEyePosition().xy, LinearSampler);
 		terrainColumn.lit = terrainColumn.lit || !worldShadows;
 #	endif
 #endif
@@ -137,11 +137,11 @@ namespace ShadowSampling
 			float t = (float(i) + noise) * rcpSampleCount;
 			float3 sampledPositionWS = lerp(endPosition, startPosition, t);
 #if defined(EFFECT)
-			float worldShadowSample = ShadowSampling::GetWorldShadow(sampledPositionWS, FrameBuffer::CameraPosAdjust.xyz);
+			float worldShadowSample = ShadowSampling::GetWorldShadow(sampledPositionWS, SharedData::GetWorldEyePosition());
 #else
 			float worldShadowSample = 1.0;
 #	if defined(TERRAIN_SHADOWS)
-			worldShadowSample = TerrainShadows::GetColumnShadow(terrainColumn, sampledPositionWS.z + FrameBuffer::CameraPosAdjust.z);
+			worldShadowSample = TerrainShadows::GetColumnShadow(terrainColumn, sampledPositionWS.z + SharedData::GetWorldEyePosition().z);
 #	endif
 #endif
 			surfaceShadow = worldShadowSample;
@@ -171,7 +171,7 @@ namespace ShadowSampling
 		return worldShadow;
 	}
 
-	float GetLightingShadow(float3 worldPosition, float3 eyePosition, out float detailedShadow)
+	float GetLightingShadow(float3 worldPosition, out float detailedShadow)
 	{
 		if (!HasDirectionalShadows()) {
 			detailedShadow = 1.0;
@@ -179,17 +179,12 @@ namespace ShadowSampling
 		}
 
 #if defined(VOLUMETRIC_SHADOWS)
-		float shadow = VolumetricShadows::GetVSMShadow2D(worldPosition, eyePosition, detailedShadow);
+		float shadow = VolumetricShadows::GetVSMShadow2D(worldPosition, detailedShadow);
 		return shadow;
 #else
 		detailedShadow = 1.0;
 		return 1.0;
 #endif
-	}
-
-	float GetLightingShadow(float3 worldPosition, out float detailedShadow)
-	{
-		return GetLightingShadow(worldPosition, FrameBuffer::CameraPosAdjust.xyz, detailedShadow);
 	}
 
 	float3 GetRawAmbientLighting()

@@ -538,6 +538,12 @@ void State::SetPostProcessingFallback(bool fallback)
 	sharedDataCB->Update(sharedData);
 }
 
+void State::SetFirstPersonView(bool firstPersonView)
+{
+	sharedData.FirstPersonView = firstPersonView;
+	sharedDataCB->Update(sharedData);
+}
+
 bool State::HandlePostProcessing(RE::RENDER_TARGET a_input, RE::RENDER_TARGET a_output)
 {
 	globals::features::effects11.ClearTonemappedImage();
@@ -1989,6 +1995,8 @@ void State::UpdateSharedData([[maybe_unused]] bool a_inWorld, [[maybe_unused]] b
 					data.WaterData[waterTile] = Util::TryGetWaterData((float)i * 4096.0f, (float)k * 4096.0f);
 				}
 			}
+			const auto eyePosition = Util::GetEyePosition();
+			data.WorldEyePosition = { eyePosition.x, eyePosition.y, eyePosition.z };
 		}
 
 		float waterTop = -FLT_MAX;

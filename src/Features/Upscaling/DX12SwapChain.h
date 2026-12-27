@@ -86,7 +86,7 @@ public:
 	winrt::com_ptr<ID3D11Fence> d3d11Fence;
 	winrt::com_ptr<ID3D12Fence> d3d12Fence;
 
-	winrt::com_ptr<IDXGISwapChain1> frameEndSwapChain;
+	winrt::com_ptr<IDXGIDecodeSwapChain> frameEndSwapChain;
 
 	winrt::com_ptr<ID3D12Resource> swapChainBuffers[2];
 
@@ -107,8 +107,9 @@ public:
 	void CreateInterop();
 	/**
 	 * @brief Creates the hidden D3D11 swap chain that Present() presents once per frame on NVIDIA GPUs.
-	 * NVIDIA's D3D11 driver only frees old Map(WRITE_DISCARD) copies as the device Presents. Without that they fill its pool
-	 * after a load, and Maps that need another copy wait for the GPU. The driver only counts it if it is flip model.
+	 * NVIDIA's D3D11 driver frees old Map(WRITE_DISCARD) copies as the device presents. Without that they can fill its pool
+	 * after a load, and Maps that need another copy wait for the GPU.
+	 * It is a video (decode) swap chain because RTSS hooks IDXGISwapChain::Present but not PresentBuffer.
 	 */
 	void CreateFrameEndSwapChain();
 	void RecreateWrappedResources(const DXGI_SWAP_CHAIN_DESC1& desc);
