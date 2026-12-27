@@ -894,11 +894,6 @@ namespace SharedData
 		float2 pad;
 	};
 
-	struct SnowBlanketSettings
-	{
-		float4 Fade;  // Blanket centre in world units, then the player fade's scale and offset; zero while off
-	};
-
 	struct AtmosphericOpticsSettings
 	{
 		float4 Crystals;  // x: ring, y: plates, z: columns, w: parhelic band, each 0..1
@@ -949,7 +944,6 @@ namespace SharedData
 		SoftBodySettings softBodySettings;
 		ProceduralSunSettings proceduralSunSettings;
 		AtmosphericOpticsSettings atmosphericOpticsSettings;
-		SnowBlanketSettings snowBlanketSettings;
 	};
 
 	Texture2D<float4> DepthTexture : register(t17);
