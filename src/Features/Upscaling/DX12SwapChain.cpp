@@ -635,6 +635,12 @@ DX12SwapChain::BlurResources DX12SwapChain::GetBlurResources() const
 
 void DX12SwapChain::CreateSharedResources()
 {
+	// Runs again whenever the engine remakes its render targets, as after minimising the window. ResizeBuffers comes first and waits for the GPU.
+	for (auto** shared : { &depthBufferShared12, &motionVectorBufferShared12 }) {
+		delete *shared;
+		*shared = nullptr;
+	}
+
 	auto renderer = globals::game::renderer;
 
 	// Create depth buffer

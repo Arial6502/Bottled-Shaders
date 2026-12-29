@@ -114,6 +114,15 @@ void TerrainBlending::SetupResources()
 	auto renderer = globals::game::renderer;
 	auto device = globals::d3d::device;
 
+	// Runs again whenever the engine remakes its render targets, as after minimising the window.
+	for (auto** texture : { &blendedDepthTexture, &blendedDepthTexture16 }) {
+		delete *texture;
+		*texture = nullptr;
+	}
+	Util::ReleaseAndNull(terrainDepth.depthSRV);
+	Util::ReleaseAndNull(terrainDepth.views[0]);
+	Util::ReleaseAndNull(terrainDepth.texture);
+
 	{
 		auto& mainDepth = renderer->GetDepthStencilData().depthStencils[RE::RENDER_TARGETS_DEPTHSTENCIL::kMAIN];
 

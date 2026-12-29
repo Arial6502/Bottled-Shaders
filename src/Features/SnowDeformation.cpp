@@ -791,6 +791,7 @@ void SnowDeformation::SetupResources()
 			level.tileSize = level.cellSize * static_cast<float>(kTileTexels);
 			level.fadeStart = kFadeStartTiles * level.tileSize;
 			level.fadeEnd = kFadeEndTiles * level.tileSize;
+			delete level.activityTexture;
 			level.activityTexture = new Texture2D(activityDesc, i == 0 ? "SnowDeformation::Activity" : "SnowDeformation::ActivityCoarse");
 			level.activityTexture->CreateSRV(srvDesc);
 		}
@@ -809,6 +810,7 @@ void SnowDeformation::SetupResources()
 		desc.SampleDesc.Count = 1;
 		desc.Usage = D3D11_USAGE_DEFAULT;
 		desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+		delete blanketLandTexture;
 		blanketLandTexture = new Texture2D(desc, "SnowDeformation::BlanketLand");
 
 		D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc{};
@@ -819,6 +821,7 @@ void SnowDeformation::SetupResources()
 
 		desc.Format = DXGI_FORMAT_R32_FLOAT;
 		desc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS;
+		delete blanketTexture;
 		blanketTexture = new Texture2D(desc, "SnowDeformation::Blanket");
 		srvDesc.Format = desc.Format;
 		blanketTexture->CreateSRV(srvDesc);

@@ -483,6 +483,10 @@ void GrassCollision::PostPostLoad()
 
 void GrassCollision::SetupResources()
 {
+	// Runs again whenever the engine remakes its render targets, as after minimising the window. These never change size.
+	if (collisionTexture)
+		return;
+
 	perFrame = new ConstantBuffer(ConstantBufferDesc<PerFrame>());
 	windCB = std::make_unique<ConstantBuffer>(ConstantBufferDesc<GrassWindCB>(), "GrassCollision::WindCB");
 

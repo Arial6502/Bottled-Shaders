@@ -713,6 +713,16 @@ bool ScreenSpaceShadows::HasShaderDefine(RE::BSShader::Type)
 
 void ScreenSpaceShadows::SetupResources()
 {
+	// Runs again whenever the engine remakes its render targets, as after minimising the window.
+	for (auto** texture : { &screenSpaceShadowsTexture, &denoiseTexture, &filteredShadowMaskTexture }) {
+		delete *texture;
+		*texture = nullptr;
+	}
+	for (auto** buffer : { &raymarchCB, &localContactCB, &shadowMaskFilterCB }) {
+		delete *buffer;
+		*buffer = nullptr;
+	}
+
 	raymarchCB = new ConstantBuffer(ConstantBufferDesc<RaymarchCB>(), "SSS::RaymarchCB");
 	localContactCB = new ConstantBuffer(ConstantBufferDesc<LocalContactCB>(), "SSS::LocalContactCB");
 
