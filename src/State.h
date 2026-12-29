@@ -611,6 +611,8 @@ public:
 	/// Resets the Active Shaders counts once per frame; separate from frameChecker, which only ticks while the performance overlay shows.
 	Util::FrameChecker shaderTrackingFrameChecker;
 	void RequestHistoryReset() { historyResetFrame = frameCount + 1u; }
+	/// Drops temporal history from this frame on; for changes made before the world renders.
+	void ResetHistoryThisFrame() { historyResetFrame = frameCount; }
 	bool ShouldResetHistory() const { return frameCount == historyResetFrame; }
 
 	uint frameCount = 0;

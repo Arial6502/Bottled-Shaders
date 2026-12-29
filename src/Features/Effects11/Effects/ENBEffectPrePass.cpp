@@ -77,6 +77,12 @@ void ENBEffectPrePass::UpdateEffectVariables()
 		SetShaderResourceVariable("TextureMask", renderGBuffer.srv.get());
 		if (renderDepth.srv)
 			SetShaderResourceVariable("TextureDepth", renderDepth.srv.get());
+
+		// Presets step by ScreenSize.y to reach the next pixel, and the pixels here are render pixels.
+		const float width = static_cast<float>(renderWidth);
+		const float height = static_cast<float>(renderHeight);
+		const float screenSize[4] = { width, 1.0f / width, width / height, height / width };
+		SetVectorVariable("ScreenSize", screenSize, sizeof(screenSize));
 	} else {
 		SetShaderResourceVariable("TextureOriginal", REX::W32::AsReal(globals::game::renderer->GetRuntimeData().renderTargets[RE::RENDER_TARGETS::kMAIN].SRV));
 		SetShaderResourceVariable("TextureNormal", textureGBuffer.srv.get());

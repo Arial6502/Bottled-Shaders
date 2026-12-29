@@ -898,6 +898,14 @@ void LightLimitFix::UpdateLights()
 	UpdateStructure();
 }
 
+void LightLimitFix::UpdateClusterSize()
+{
+	const auto renderSize = Util::ConvertToDynamic(float2{ (float)globals::game::graphicsState->screenWidth, (float)globals::game::graphicsState->screenHeight }, true);
+	clusterSize[0] = ((uint)renderSize.x + 63) / 64;
+	clusterSize[1] = ((uint)renderSize.y + 63) / 64;
+	clusterSize[2] = 32;
+}
+
 void LightLimitFix::UpdateStructure()
 {
 	auto context = globals::d3d::context;
@@ -905,10 +913,7 @@ void LightLimitFix::UpdateStructure()
 	lightsNear = *globals::game::cameraNear;
 	lightsFar = *globals::game::cameraFar;
 
-	auto renderSize = Util::ConvertToDynamic(float2{ (float)globals::game::graphicsState->screenWidth, (float)globals::game::graphicsState->screenHeight });
-	clusterSize[0] = ((uint)renderSize.x + 63) / 64;
-	clusterSize[1] = ((uint)renderSize.y + 63) / 64;
-	clusterSize[2] = 32;
+	UpdateClusterSize();
 
 	{
 		LightBuildingCB updateData{};
@@ -2182,6 +2187,8 @@ bool LightLimitFix::EnsureLocalShadowCopyShader()
 
 void LightLimitFix::EarlyPrepass()
 {
+	// StartDeferred uploads the grid size before Prepass builds the grid; both must be this frame's.
+	UpdateClusterSize();
 	if (!IsLocalShadowsEnabled()) {
 		if (localShadowCache)
 			ReleaseLocalShadowResources();

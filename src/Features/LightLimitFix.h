@@ -390,6 +390,8 @@ public:
 	void UpdateLights();
 	/** @brief Rebuilds the light cluster structure and performs GPU light culling. */
 	void UpdateStructure();
+	/** @brief Sizes the light grid for this frame's render resolution. */
+	void UpdateClusterSize();
 	/** @brief Runs the light update and binds clustered light SRVs for the frame. */
 	virtual void Prepass() override;
 	/** @brief Copies the shadow maps the engine just rendered into the local shadow cache. */
