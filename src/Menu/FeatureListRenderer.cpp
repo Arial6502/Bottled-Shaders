@@ -29,6 +29,7 @@
 #include "Menu.h"
 #include "Menu/AdvancedSettingsRenderer.h"
 #include "Menu/Icons/helpers/IconFonts.h"
+#include "Menu/IssuesPageRenderer.h"
 #include "Menu/MenuIcons.h"
 #include "Menu/PresetsPageRenderer.h"
 #include "Menu/ProfilingRenderer.h"
@@ -933,10 +934,12 @@ std::vector<FeatureListRenderer::MenuFuncInfo> FeatureListRenderer::BuildMenuLis
 		menuList.push_back(T("menu.features.unloaded_features", "Unloaded Features"));
 		std::ranges::copy(unloadedFeatures, std::back_inserter(menuList));
 	}
-	// Add top section for feature issues (rejected features, obsolete info, etc.)
-	if (FeatureIssues::HasFeatureIssues()) {
-		menuList.insert(menuList.begin(), BuiltInMenu{ MenuPageIds::kIssues, T("menu.features.feature_issues", "Feature Issues"), []() {
-														  FeatureIssues::DrawFeatureIssuesUI();
+	// Add top section for feature issues (rejected features, obsolete info, etc.) and preset notices
+	if (IssuesPageRenderer::GetIndicatorCount() > 0) {
+		menuList.insert(menuList.begin(), BuiltInMenu{ MenuPageIds::kIssues, T("menu.palette.page_issues", "Issues"), []() {
+														  if (IssuesPageRenderer::GetFeatureIssueCount() > 0)
+															  FeatureIssues::DrawFeatureIssuesUI();
+														  IssuesPageRenderer::RenderPresetNoticesSection();
 													  } });
 	}
 
@@ -1342,10 +1345,10 @@ void FeatureListRenderer::ListMenuVisitor::operator()(const BuiltInMenu& menu)
 	MenuFonts::FontRoleGuard fontGuard(Menu::FontRole::Subheading);
 
 	const std::string key = BuiltInEntryKey(menu.id);
-	// Use error color for Feature Issues menu item
+	// Error color for the Issues menu item, warning when it only holds preset notices
 	const bool isFeatureIssues = menu.id == MenuPageIds::kIssues;
 	if (isFeatureIssues)
-		ImGui::PushStyleColor(ImGuiCol_Text, globals::menu->GetSettings().Theme.StatusPalette.Error);
+		ImGui::PushStyleColor(ImGuiCol_Text, IssuesPageRenderer::GetIndicatorColor());
 
 	// The row's text lines up with the category labels; the highlight still spans the whole row
 	ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ListRowTextInset());

@@ -407,8 +407,7 @@ namespace GrassExtensions
 			// native groups carry no scaled bound
 			state->permutationData.ExtraShaderDescriptor &= ~static_cast<uint32_t>(State::ExtraShaderDescriptors::SnowInactive);
 
-			const auto& bound = pass->geometry->GetModelData().modelBound;
-			state->permutationData.GrassCanopyHeight = GrassLighting::GetCanopyHeight(bound.center.z, bound.radius);
+			state->permutationData.GrassCanopyHeight = GrassLighting::GetCanopyHeight(pass->geometry->AsTriShape());
 		}
 		static inline REL::Relocation<decltype(thunk)> func;
 	};
@@ -472,6 +471,7 @@ namespace WeatherExtensions
 			// Moonlight colours feed Effects11's grading; the dim must follow it, as its colour filter lifts zero
 			globals::features::skySync.ApplyMoonlightColors(sky);
 			globals::features::volumetricLighting.DetectNightRenderData();
+			globals::features::skySync.AddFlashAmbient(sky);
 			if (globals::features::effects11.loaded)
 				globals::features::effects11.OnSkyUpdateColors(sky);
 			const RE::NiColor undimmedSunlight = sky->skyColor[RE::TESWeather::ColorTypes::kSunlight];

@@ -8,7 +8,6 @@
 #include <string>
 
 #include "CSEditor/Browser/BrowserWidgets.h"
-#include "FeatureIssues.h"
 #include "Features/Upscaling.h"
 #include "Globals.h"
 #include "I18n/I18n.h"
@@ -16,6 +15,7 @@
 #include "Menu.h"
 #include "Menu/FeatureListRenderer.h"
 #include "Menu/Fonts.h"
+#include "Menu/IssuesPageRenderer.h"
 #include "Menu/MenuIcons.h"
 #include "Menu/SettingsTabRenderer.h"
 #include "Menu/ThemeManager.h"
@@ -179,12 +179,11 @@ namespace StatusBarRenderer
 			TextSegment(row, Icons::TI(MenuIcons::kIssues), text.c_str(), Util::Colors::GetWarning());
 		}
 
-		if (FeatureIssues::HasFeatureIssues()) {
+		if (const auto issues = IssuesPageRenderer::GetIndicatorCount()) {
 			nextSegment();
-			const auto label = i18n->Format("menu.status.feature_issues",
-				{ { "count", std::to_string(FeatureIssues::GetFeatureIssues().size()) } }, "Feature issues: {count}");
-			if (Segment(row, "##StatusIssues", Icons::TI(MenuIcons::kIssues), label.c_str(), Util::Colors::GetError(),
-					T("menu.status.open_issues_tooltip", "Open the Feature Issues page")))
+			const auto label = i18n->Format("menu.status.issues", { { "count", std::to_string(issues) } }, "Issues: {count}");
+			if (Segment(row, "##StatusIssues", Icons::TI(MenuIcons::kIssues), label.c_str(), IssuesPageRenderer::GetIndicatorColor(),
+					T("menu.status.open_issues_tooltip", "Open the Issues page")))
 				menu->SelectFeatureMenu(std::string(MenuPageIds::kIssues));
 		}
 

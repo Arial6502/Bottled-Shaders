@@ -257,6 +257,8 @@ public:
 	 * @return False when Effects 11 left the intensity alone this tick.
 	 */
 	bool GetGameVolumetricRaysIntensityEndpoints(float& a_last, float& a_current) const;
+	/** @brief Applies the preset's direct lighting grade to a sunlight colour; unchanged while the effect is off. */
+	RE::NiColor GradeSunlight(const RE::NiColor& a_color) const;
 	void OverrideWeather(RE::Sky* a_sky);
 	void CheckCommonData();
 	void OverridePointLightColor(float3& a_color);
