@@ -81,18 +81,24 @@
         {
             "name": "ALL",
             "cacheVariables": {
+                "ZIP_TO_DIST": "OFF",
                 "ENABLE_SKYRIM_AE": "ON",
                 "ENABLE_SKYRIM_SE": "ON",
                 "ENABLE_SKYRIM_VR": "ON",
                 "AUTO_PLUGIN_DEPLOYMENT": "OFF",
                 "COMMONLIB_PREBUILT_MULTICONFIG": "ON",
-                "VCPKG_APPLOCAL_DEPS": "OFF"
+                "VCPKG_APPLOCAL_DEPS": "OFF",
+                "CMAKE_CXX_FLAGS_RELEASE": "/O2 /Ob3 /DNDEBUG"
             },
-            "inherits": "skyrim"
+            "inherits": "skyrim-ninja"
         },
         {
             "name": "ALL-VS2022",
             "generator": "Visual Studio 17 2022",
+            "architecture": {
+                "value": "x64",
+                "strategy": "set"
+            },
             "cacheVariables": {
                 "ENABLE_SKYRIM_AE": "ON",
                 "ENABLE_SKYRIM_SE": "ON",
@@ -108,6 +114,7 @@
             "description": "Debug build for CS SKSE plugin. CommonLibSSE is linked against the prebuilt Release package via fallback location properties.",
             "inherits": "ALL",
             "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
                 "COMMONLIB_PREBUILT_MULTICONFIG": "ON"
             }
         },

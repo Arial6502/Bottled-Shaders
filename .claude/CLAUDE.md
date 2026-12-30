@@ -11,7 +11,7 @@ powershell.exe -Command "./BuildRelease.bat [BUILD_PRESET]"
 One-click wrappers (configure CMake automatically on first run):
 
 ```bash
-./BuildRelease.bat   # Shipping: ALL preset, /O2 /GL /LTCG, full PDB, AIO package in dist/
+./BuildRelease.bat   # Shipping: ALL preset, /O2 /GL /LTCG, full PDB, AIO folder in build/ALL/aio (no archives)
 ./BuildDev.bat       # Optimized DLL + AIO folder in build/ALL/aio
 ./BuildDevFast.bat   # Fastest iteration: Ninja, /Od, incremental link, DLL only
 ./BuildPR.bat        # CI parity: /O2 no LTO, public-symbols PDB, AIO package

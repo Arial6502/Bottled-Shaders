@@ -5,21 +5,23 @@ rem Configure runs automatically when build\<CONFIGURE_PRESET>\CMakeCache.txt
 rem is missing. CONFIGURE_PRESET defaults to BUILD_PRESET. One-click wrappers:
 rem BuildDev.bat, BuildDevFast.bat, BuildPR.bat, BuildDebug.bat.
 
-set "preset=ALL"
+rem With no arguments: the AIO folder in build\ALL\aio, with no archive.
+set "preset=Dev"
+set "configpreset=ALL"
 if NOT "%~1" == "" (
     set "preset=%~1"
+    set "configpreset=%~1"
 )
-set "configpreset=%preset%"
 if NOT "%~2" == "" (
     set "configpreset=%~2"
 )
 
 echo Running build preset %preset% (configure preset %configpreset%)
-if "%preset%" == "ALL" echo TIP: use 'BuildDevFast.bat' for fast warm iteration (Ninja, no LTO, no packaging)
+if "%configpreset%" == "ALL" echo TIP: use 'BuildDevFast.bat' for fast warm iteration (Ninja, no LTO, no packaging)
 
 rem Ninja presets need cl.exe on PATH; bootstrap the VS x64 environment via
 rem vswhere when invoked from a plain shell.
-if NOT "%configpreset%" == "Dev-Fast" goto :skipvsenv
+if "%configpreset%" == "ALL-VS2022" goto :skipvsenv
 where cl >nul 2>&1
 if NOT ERRORLEVEL 1 goto :skipvsenv
 echo Locating Visual Studio for the Ninja toolchain...

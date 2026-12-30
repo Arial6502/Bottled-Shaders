@@ -126,6 +126,8 @@ if(MSVC)
             /Zc:alignedNew
             /Zc:auto
             /Zc:__cplusplus
+            # Streamline's sl_pcl.h does not compile at __cplusplus == 202302L
+            /std:c++latest
             /Zc:externC
             /Zc:externConstexpr
             /Zc:forScope
