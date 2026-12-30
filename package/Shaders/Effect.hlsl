@@ -183,6 +183,10 @@ float GetProjectedV(float3 worldPosition)
 #		include "Common/SoftBody.hlsli"
 #	endif
 
+#	if defined(VERTEX_DEFORMATION)
+#		include "VertexDeformation/VertexDeformation.hlsli"
+#	endif
+
 #	if defined(SKINNED)
 VS_OUTPUT main(VS_INPUT input, uint vertexID : SV_VertexID)
 #	else
@@ -220,6 +224,13 @@ VS_OUTPUT main(VS_INPUT input)
 	precise float4 worldPosition = float4(mul(inputPosition, transpose(boneTransformMatrix)), 1);
 	const SoftBody::Deformation softBody = SoftBody::Load(vertexID);
 	worldPosition.xyz += softBody.Offset;
+#		if defined(VERTEX_DEFORMATION_VS)
+	VertexDeformation::Deformation vertexDeformation = VertexDeformation::Load(vertexID);
+	worldPosition.xyz += vertexDeformation.Offset;
+#			if defined(MOTIONVECTORS_NORMALS)
+	previousWorldPosition.xyz += vertexDeformation.PreviousOffset;
+#			endif
+#		endif
 #		if defined(MOTIONVECTORS_NORMALS)
 	previousWorldPosition.xyz += softBody.PreviousOffset;
 #		endif
@@ -236,6 +247,9 @@ VS_OUTPUT main(VS_INPUT input)
 #	if defined(SKINNED)
 	float3x3 boneRSMatrix = Skinned::GetBoneRSMatrix(Bones, actualIndices, input.BoneWeights);
 	boneRSMatrix = mul(softBody.Rotation, boneRSMatrix);
+#		if defined(VERTEX_DEFORMATION_VS)
+	boneRSMatrix = mul(vertexDeformation.Rotation, boneRSMatrix);
+#		endif
 	float3x3 boneRSMatrixTr = transpose(boneRSMatrix);
 #	endif
 

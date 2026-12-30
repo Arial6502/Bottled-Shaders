@@ -17,6 +17,10 @@
 #include "Common/SharedData.hlsli"
 #include "Common/Skinned.hlsli"
 
+#if defined(VERTEX_DEFORMATION)
+#	include "VertexDeformation/VertexDeformation.hlsli"
+#endif
+
 #include "Common/Triplanar.hlsli"
 
 #if defined(FACEGEN) || defined(FACEGEN_RGB_TINT)
@@ -123,6 +127,13 @@ struct VS_OUTPUT
 #if defined(FUR_SHELLS)
 	nointerpolation float FurShell: TEXCOORD13;
 	float4 FurRoot: TEXCOORD14;
+#endif
+
+#if defined(VERTEX_DEFORMATION) && defined(SKINNED)
+	float4 VertexDeformationContact: TEXCOORD19;  // pressure, stretch, curve weight; w: 1 on a published shape
+#	if !defined(PSHADER)
+	VertexDeformation::CurvePoint VertexDeformationCurve;  // last: the pixel shader does not declare it
+#	endif
 #endif
 
 };
@@ -287,12 +298,21 @@ VS_OUTPUT main(VS_INPUT input
 	previousWorldPosition.xyz += softBody.PreviousOffset;
 	worldPosition.xyz += softBody.Offset;
 
+#		if defined(VERTEX_DEFORMATION_VS)
+	VertexDeformation::Deformation vertexDeformation = VertexDeformation::Load(vertexID);
+	previousWorldPosition.xyz += vertexDeformation.PreviousOffset;
+	worldPosition.xyz += vertexDeformation.Offset;
+#		endif
+
 #		if defined(FUR_SHELLS)
 	float furDroop = FurShells::GetDroop(furShell);
 	worldPosition.z -= furDroop;
 	previousWorldPosition.z -= furDroop;
 	float4 furRootWorldPosition = float4(mul(furRootPosition, transpose(worldMatrix)), 1);
 	furRootWorldPosition.xyz += softBody.Offset;
+#			if defined(VERTEX_DEFORMATION_VS)
+	furRootWorldPosition.xyz += vertexDeformation.Offset;
+#			endif
 	float4 furRootViewPos = mul(ViewProj, furRootWorldPosition);
 #		endif
 
@@ -344,6 +364,10 @@ VS_OUTPUT main(VS_INPUT input
 #	if defined(SKINNED)
 	float3x3 boneRSMatrix = Skinned::GetBoneRSMatrix(Bones, actualIndices, input.BoneWeights);
 	boneRSMatrix = mul(softBody.Rotation, boneRSMatrix);
+#		if defined(VERTEX_DEFORMATION_VS)
+	// From the matrix that placed the position, so the curve gets the same bits as in the depth pass
+	boneRSMatrix = mul(vertexDeformation.Rotation, (float3x3)worldMatrix);
+#		endif
 #	endif
 
 #	if !defined(MODELSPACENORMALS)
@@ -423,6 +447,11 @@ VS_OUTPUT main(VS_INPUT input
 	vsout.FurRoot = furRootViewPos;
 #	endif
 
+#	if defined(VERTEX_DEFORMATION_VS)
+	vsout.VertexDeformationContact = float4(vertexDeformation.Contact, vertexDeformation.Published);
+	vsout.VertexDeformationCurve = VertexDeformation::GetCurvePoint(vertexDeformation, boneRSMatrix, ViewProj);
+#	endif
+
 #	if defined(EM_VT_BAKE)
 	// Extended Materials terrain virtual texture bake: the landscape seen from above, drawn into the
 	// scratch tile of the page being baked (VTBakeRect: xy tile minimum minus the camera, zw tile size,
@@ -434,6 +463,10 @@ VS_OUTPUT main(VS_INPUT input
 	return vsout;
 }
 #endif  // VSHADER
+
+#if defined(VERTEX_DEFORMATION_CURVE)
+#	include "VertexDeformation/LightingCurve.hlsli"
+#endif
 
 
 typedef VS_OUTPUT PS_INPUT;
@@ -2919,6 +2952,17 @@ PS_OUTPUT main(PS_INPUT input, bool frontFace : SV_IsFrontFace)
 			screenSpaceNormal = normalize(FrameBuffer::WorldToView(shiftedNormal, false));
 		}
 	}
+#	endif
+
+#	if defined(VERTEX_DEFORMATION) && defined(SKINNED)
+	// Skin as Subsurface Scattering finds it: the face and skin tint techniques keep the skin mask in the
+	// diffuse alpha. Beast races' fur and scales do not blanch.
+	float contactSkin = 0.0;
+#		if defined(SKIN)
+	if (!(Permutation::ExtraShaderDescriptor & Permutation::ExtraFlags::IsBeastRace))
+		contactSkin = saturate(baseColor.a);
+#		endif
+	VertexDeformation::ShadeContact(baseColor.xyz, input.VertexDeformationContact, contactSkin);
 #	endif
 
 	MaterialProperties material = (MaterialProperties)0;

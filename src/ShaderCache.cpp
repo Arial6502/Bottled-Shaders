@@ -23,6 +23,7 @@
 #include "Features/RenderDoc.h"
 #include "Features/ReverseZ.h"
 #include "Features/SnowCover.h"
+#include "Features/VertexDeformation.h"
 #include "Features/TreeWind.h"
 #include "Features/VolumetricLighting.h"
 #include "Features/WetnessEffects.h"
@@ -195,6 +196,11 @@ namespace SIE
 			const bool treeInstancing = (descriptor & treeInstancingBit) != 0 && ShaderCache::GetLightingTechnique(descriptor) == ShaderCache::LightingShaderTechniques::TreeAnim;
 			constexpr auto pbrMatoBit = static_cast<uint32_t>(ShaderCache::LightingShaderFlags::PbrMato);
 			const bool pbrMato = (descriptor & pbrMatoBit) && (descriptor & static_cast<uint32_t>(ShaderCache::LightingShaderFlags::ProjectedUV)) && !(descriptor & static_cast<uint32_t>(ShaderCache::LightingShaderFlags::TruePbr));
+			// The deformation bit is the world map's, which the engine must not see on a skinned draw
+			constexpr uint32_t vertexDeformationBits = static_cast<uint32_t>(ShaderCache::LightingShaderFlags::Skinned) | static_cast<uint32_t>(ShaderCache::LightingShaderFlags::VertexDeformation);
+			const bool vertexDeformation = (descriptor & vertexDeformationBits) == vertexDeformationBits;
+			if (vertexDeformation)
+				descriptor &= ~static_cast<uint32_t>(ShaderCache::LightingShaderFlags::VertexDeformation);
 			VanillaGetLightingShaderDefines(descriptor & ~((treeInstancing ? treeInstancingBit : 0u) | (pbrMato ? pbrMatoBit : 0u) | static_cast<uint32_t>(ShaderCache::LightingShaderFlags::Reflections) | static_cast<uint32_t>(ShaderCache::LightingShaderFlags::NoSnowCover) | static_cast<uint32_t>(ShaderCache::LightingShaderFlags::NoWetness)), defines.data());
 
 			size_t lastIndex = std::ranges::find_if(defines, [](const D3D_SHADER_MACRO& macro) { return macro.Name == nullptr; }) - defines.begin();
@@ -227,6 +233,9 @@ namespace SIE
 			}
 			if (treeInstancing) {
 				defines[lastIndex++] = { "TREE_INSTANCING", nullptr };
+			}
+			if (vertexDeformation) {
+				defines[lastIndex++] = { globals::features::vertexDeformation.GetShaderDefineName().data(), nullptr };
 			}
 
 			const bool noSnowCover = (descriptor & static_cast<uint32_t>(ShaderCache::LightingShaderFlags::NoSnowCover)) != 0;
@@ -568,6 +577,9 @@ namespace SIE
 			if (descriptor & static_cast<uint32_t>(ShaderCache::EffectShaderFlags::Deferred)) {
 				defines[lastIndex++] = { "DEFERRED", nullptr };
 			}
+			if (descriptor & static_cast<uint32_t>(ShaderCache::EffectShaderFlags::VertexDeformation)) {
+				defines[lastIndex++] = { globals::features::vertexDeformation.GetShaderDefineName().data(), nullptr };
+			}
 
 			for (auto* feature : Feature::GetFeatureList()) {
 				if (feature->loaded && feature->HasShaderDefine(RE::BSShader::Type::Effect)) {
@@ -776,6 +788,12 @@ namespace SIE
 			}
 			if (descriptor & static_cast<uint32_t>(TruePbr)) {
 				defines[lastIndex++] = { "TRUE_PBR", nullptr };
+			}
+			if (descriptor & static_cast<uint32_t>(VertexDeformation)) {
+				defines[lastIndex++] = { globals::features::vertexDeformation.GetShaderDefineName().data(), nullptr };
+				if (::VertexDeformation::CanCurveUtility(static_cast<uint32_t>(descriptor))) {
+					defines[lastIndex++] = { "VERTEX_DEFORMATION_UTILITY_CURVE", nullptr };
+				}
 			}
 
 			if (hasShadowMask) {

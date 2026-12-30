@@ -2,6 +2,7 @@
 
 #include <DirectXTex.h>
 
+#include "Features/VertexDeformation.h"
 #include "Globals.h"
 #include "I18n/I18n.h"
 #include "ShaderCache.h"
@@ -853,6 +854,12 @@ void FurShells::EndPass()
 	savedPixelShader = nullptr;
 }
 
+uint32_t FurShells::GetBoundVertexFlags() const
+{
+	// An overlay pass binds the shell shader only around its own shell draw
+	return instanceCount != 0 && !overlayPass ? FurFlag : 0;
+}
+
 const FurShells::DepthStates* FurShells::GetDepthStates(ID3D11DepthStencilState* a_source)
 {
 	if (!a_source)
@@ -916,9 +923,11 @@ bool FurShells::DrawShells(UINT a_indexCount, UINT a_startIndexLocation, INT a_b
 		context->OMSetDepthStencilState(states->overlay.get(), stencilRef);
 		context->VSSetShader(furVertexShader, nullptr, 0);
 		context->PSSetShader(furPixelShader, nullptr, 0);
+		globals::features::vertexDeformation.SwitchCurve(FurFlag);
 		context->DrawIndexedInstanced(a_indexCount, instanceCount, a_startIndexLocation, a_baseVertexLocation, 0);
 		context->VSSetShader(savedVertexShader.get(), nullptr, 0);
 		context->PSSetShader(savedPixelShader.get(), nullptr, 0);
+		globals::features::vertexDeformation.SwitchCurve(0);
 		context->OMSetDepthStencilState(depthState.get(), stencilRef);
 		return replaying;
 	}

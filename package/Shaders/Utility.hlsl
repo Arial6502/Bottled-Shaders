@@ -7,6 +7,10 @@
 #include "Common/SharedData.hlsli"
 #include "Common/Skinned.hlsli"
 
+#if defined(VERTEX_DEFORMATION)
+#	include "VertexDeformation/VertexDeformation.hlsli"
+#endif
+
 #if defined(TREE_INSTANCING) && defined(VSHADER)
 #	include "TreeInstancing/TreeInstancing.hlsli"
 #endif
@@ -87,6 +91,11 @@ struct VS_OUTPUT
 #elif defined(INTERIOR_WINDOW_PANE)
 	nointerpolation uint TransmitOnly: TEXCOORD7;
 #endif
+
+#if defined(VERTEX_DEFORMATION_UTILITY_CURVE) && defined(SKINNED) && !defined(PSHADER)
+	VertexDeformation::CurvePoint VertexDeformationCurve;  // last: the pixel shader declares neither
+	float3 VertexDeformationWorldPosition: TEXCOORD18;
+#endif
 };
 
 #ifdef VSHADER
@@ -139,6 +148,10 @@ VS_OUTPUT main(VS_INPUT input)
 #	endif
 {
 	VS_OUTPUT vsout;
+#	if defined(VERTEX_DEFORMATION_VS) && defined(VERTEX_DEFORMATION_UTILITY_CURVE)
+	vsout.VertexDeformationCurve = (VertexDeformation::CurvePoint)0;
+	vsout.VertexDeformationWorldPosition = 0.0;
+#	endif
 #	if defined(TREE_INSTANCING)
 	// One draw covers a batch of trees: each reads the constants the engine wrote for it
 	const TreeInstancing::UtilityInstance treeInstance = TreeInstancing::LoadUtility(instanceID);
@@ -206,6 +219,15 @@ VS_OUTPUT main(VS_INPUT input)
 	const SoftBody::Deformation softBody = SoftBody::Load(vertexID);
 	positionWS.xyz += softBody.Offset;
 
+#			if defined(VERTEX_DEFORMATION_VS)
+	VertexDeformation::Deformation vertexDeformation = VertexDeformation::Load(vertexID);
+	positionWS.xyz += vertexDeformation.Offset;
+#				if defined(VERTEX_DEFORMATION_UTILITY_CURVE)
+	vsout.VertexDeformationCurve = VertexDeformation::GetCurvePoint(vertexDeformation, mul(vertexDeformation.Rotation, (float3x3)worldMatrix), FrameBuffer::CameraViewProj);
+	vsout.VertexDeformationWorldPosition = positionWS.xyz;
+#				endif
+#			endif
+
 	positionCS = mul(FrameBuffer::CameraViewProj, positionWS);
 #		else
 #			if defined(TREE_INSTANCING)
@@ -244,6 +266,9 @@ VS_OUTPUT main(VS_INPUT input)
 #			if defined(SKINNED)
 	float3x3 boneRSMatrix = Skinned::GetBoneRSMatrix(Bones, boneIndices, input.BoneWeights);
 	boneRSMatrix = mul(softBody.Rotation, boneRSMatrix);
+#				if defined(VERTEX_DEFORMATION_VS)
+	boneRSMatrix = mul(vertexDeformation.Rotation, (float3x3)worldMatrix);
+#				endif
 	normalMS = normalize(mul(normalMS, transpose(boneRSMatrix)));
 	normalVS = mul(FrameBuffer::CameraView, float4(normalMS, 0)).xyz;
 #			else
@@ -332,6 +357,10 @@ VS_OUTPUT main(VS_INPUT input)
 
 // The depth pass and the flat-projection shadow map passes are drawn curved; the Soft Body feature binds
 // these stages for nothing else
+#if defined(VERTEX_DEFORMATION_CURVE) && defined(VERTEX_DEFORMATION_UTILITY_CURVE)
+#	include "VertexDeformation/UtilityCurve.hlsli"
+#endif
+
 typedef VS_OUTPUT PS_INPUT;
 
 struct PS_OUTPUT
