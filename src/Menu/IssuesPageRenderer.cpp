@@ -122,6 +122,21 @@ namespace IssuesPageRenderer
 		return FeatureIssues::GetFeatureIssues().size();
 	}
 
+	size_t GetPresetNoticeCount()
+	{
+		return FeatureIssues::GetPresetNoticeCount();
+	}
+
+	size_t GetIndicatorCount()
+	{
+		return GetFeatureIssueCount() + GetPresetNoticeCount();
+	}
+
+	ImVec4 GetIndicatorColor()
+	{
+		return GetFeatureIssueCount() > 0 ? Util::Colors::GetError() : Util::Colors::GetWarning();
+	}
+
 	size_t GetConstraintCount()
 	{
 		return GetActiveConstraints().size();
@@ -135,12 +150,31 @@ namespace IssuesPageRenderer
 
 	size_t GetIssueCount()
 	{
-		return GetFeatureIssueCount() + GetConstraintCount() + GetIntegrityIssueCount();
+		return GetIndicatorCount() + GetConstraintCount() + GetIntegrityIssueCount();
 	}
 
 	bool HasIssues()
 	{
 		return GetIssueCount() > 0;
+	}
+
+	void RenderPresetNoticesSection()
+	{
+		const size_t noticeCount = GetPresetNoticeCount();
+		if (noticeCount == 0)
+			return;
+		if (GetFeatureIssueCount() > 0) {
+			ImGui::Spacing();
+			ImGui::Separator();
+		}
+		ImGui::TextColored(Util::Colors::GetWarning(), "%s",
+			I18n::GetSingleton()->Format("menu.home.preset_notices", { { "count", std::to_string(noticeCount) } }, "Preset notices: {count}").c_str());
+		const char* dismiss = T("menu.home.preset_notices_dismiss", "Dismiss");
+		BrowserUI::RightAlign(ImGui::CalcTextSize(dismiss).x);
+		const bool dismissed = BrowserUI::Link("##DismissPresetNotices", dismiss);
+		FeatureIssues::DrawPresetNotices();
+		if (dismissed)
+			FeatureIssues::DismissPresetNotices();
 	}
 
 	void RenderConstraintsSection()

@@ -1,5 +1,5 @@
 {
-  "ref": "a516c4f393",
+  "ref": "upstream/dev",
   "settings": {
     "AtmosphericOptics": [
       "CoronaBrightness",
@@ -81,11 +81,13 @@
     ],
     "ExtendedMaterials": [
       "EnableComplexMaterial",
+      "EnableExtendedTerrainLodNoise",
       "EnableHeightBlending",
       "EnableParallax",
       "EnableParallaxWarpingFix",
       "EnableShadows",
-      "EnableTerrain"
+      "EnableTerrain",
+      "ExtendTerrainIntoLod"
     ],
     "ExtendedTranslucency": [
       "AlphaMode",

@@ -400,6 +400,14 @@ void SubsurfaceScattering::DrawSSS()
 
 void SubsurfaceScattering::SetupResources()
 {
+	// Runs again whenever the engine remakes its render targets, as after minimising the window.
+	delete blurCB;
+	blurCB = nullptr;
+	for (auto** texture : { &diffuseNoAlbedoTex, &blurHorizontalTemp }) {
+		delete *texture;
+		*texture = nullptr;
+	}
+
 	{
 		blurCB = new ConstantBuffer(ConstantBufferDesc<BlurCB>(), "SSS::BlurCB");
 	}

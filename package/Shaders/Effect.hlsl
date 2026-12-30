@@ -179,11 +179,11 @@ float GetProjectedV(float3 worldPosition)
 }
 #	endif
 
-#	if defined(SOFT_BODY)
-#		include "SoftBody/SoftBody.hlsli"
+#	if defined(SKINNED)
+#		include "Common/SoftBody.hlsli"
 #	endif
 
-#	if defined(SOFT_BODY_VS)
+#	if defined(SKINNED)
 VS_OUTPUT main(VS_INPUT input, uint vertexID : SV_VertexID)
 #	else
 VS_OUTPUT main(VS_INPUT input)
@@ -218,12 +218,10 @@ VS_OUTPUT main(VS_INPUT input)
 	float3x4 boneTransformMatrix =
 		Skinned::GetBoneTransformMatrix(Bones, actualIndices, BonesPivot, input.BoneWeights);
 	precise float4 worldPosition = float4(mul(inputPosition, transpose(boneTransformMatrix)), 1);
-#		if defined(SOFT_BODY_VS)
-	SoftBody::Deformation softBody = SoftBody::Load(vertexID);
+	const SoftBody::Deformation softBody = SoftBody::Load(vertexID);
 	worldPosition.xyz += softBody.Offset;
-#			if defined(MOTIONVECTORS_NORMALS)
+#		if defined(MOTIONVECTORS_NORMALS)
 	previousWorldPosition.xyz += softBody.PreviousOffset;
-#			endif
 #		endif
 	float4 viewPos = mul(viewProj, worldPosition);
 #	else
@@ -237,9 +235,7 @@ VS_OUTPUT main(VS_INPUT input)
 
 #	if defined(SKINNED)
 	float3x3 boneRSMatrix = Skinned::GetBoneRSMatrix(Bones, actualIndices, input.BoneWeights);
-#		if defined(SOFT_BODY_VS)
 	boneRSMatrix = mul(softBody.Rotation, boneRSMatrix);
-#		endif
 	float3x3 boneRSMatrixTr = transpose(boneRSMatrix);
 #	endif
 
@@ -606,9 +602,8 @@ float3 GetLightingColor(float3 msPosition, float3 worldPosition, float2 screenPo
 #		else
 		float pointScale = 1.0;
 #		endif
-		color.x += dot(Color::PointLight(PLightColorR.xxx).x * lightFadeMul * Color::EffectLightingScale, 1.0.xxxx) * pointScale;
-		color.y += dot(Color::PointLight(PLightColorG.xxx).x * lightFadeMul * Color::EffectLightingScale, 1.0.xxxx) * pointScale;
-		color.z += dot(Color::PointLight(PLightColorB.xxx).x * lightFadeMul * Color::EffectLightingScale, 1.0.xxxx) * pointScale;
+		float3 lightColor = float3(dot(PLightColorR, lightFadeMul), dot(PLightColorG, lightFadeMul), dot(PLightColorB, lightFadeMul));
+		color += Color::PointLight(lightColor) * Color::EffectLightingScale * pointScale;
 	}
 
 	return color;

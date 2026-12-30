@@ -621,7 +621,8 @@ void ScreenSpaceShadows::DrawShadows()
 
 			{
 				TracyD3D11Zone(globals::state->tracyCtx, "SSS - Dispatch Sweep");
-				context->Dispatch(dispatchData.WaveCount[0], dispatchData.WaveCount[1], dispatchData.WaveCount[2]);
+				// Each group shades the texels of two neighbouring rays
+				context->Dispatch(dispatchData.WaveCount[0] / 2, dispatchData.WaveCount[1], dispatchData.WaveCount[2]);
 			}
 		}
 
@@ -712,6 +713,16 @@ bool ScreenSpaceShadows::HasShaderDefine(RE::BSShader::Type)
 
 void ScreenSpaceShadows::SetupResources()
 {
+	// Runs again whenever the engine remakes its render targets, as after minimising the window.
+	for (auto** texture : { &screenSpaceShadowsTexture, &denoiseTexture, &filteredShadowMaskTexture }) {
+		delete *texture;
+		*texture = nullptr;
+	}
+	for (auto** buffer : { &raymarchCB, &localContactCB, &shadowMaskFilterCB }) {
+		delete *buffer;
+		*buffer = nullptr;
+	}
+
 	raymarchCB = new ConstantBuffer(ConstantBufferDesc<RaymarchCB>(), "SSS::RaymarchCB");
 	localContactCB = new ConstantBuffer(ConstantBufferDesc<LocalContactCB>(), "SSS::LocalContactCB");
 

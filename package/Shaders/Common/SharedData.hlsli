@@ -80,7 +80,8 @@ namespace SharedData
 		bool EnableHeightBlending;
 		bool EnableShadows;
 		bool EnableParallaxWarpingFix;
-		uint2 pad0;
+		bool ExtendTerrainIntoLod;
+		bool EnableExtendedTerrainLodNoise;
 	};
 
 	struct CubemapCreatorSettings
@@ -887,13 +888,6 @@ namespace SharedData
 		float2 pad0;
 	};
 
-	struct SoftBodySettings
-	{
-		float PressureBlanch;  // 0 .. 1: how pale fully pressed skin turns
-		uint DebugView;        // 0 off, 1 pressure, 2 stretch, 3 curve weight
-		float2 pad;
-	};
-
 	struct AtmosphericOpticsSettings
 	{
 		float4 Crystals;  // x: ring, y: plates, z: columns, w: parhelic band, each 0..1
@@ -941,7 +935,6 @@ namespace SharedData
 		IceCoverSettings iceCoverSettings;
 		WaterEffectsSettings waterEffectsSettings;
 		RadianceCascadesSettings radianceCascadesSettings;
-		SoftBodySettings softBodySettings;
 		ProceduralSunSettings proceduralSunSettings;
 		AtmosphericOpticsSettings atmosphericOpticsSettings;
 	};

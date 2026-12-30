@@ -319,6 +319,10 @@ void CloudShadows::EarlyPrepass()
 
 void CloudShadows::SetupResources()
 {
+	// Runs again whenever the engine remakes its render targets, as after minimising the window. These never change size.
+	if (texCubemapCloudOccCopy)
+		return;
+
 	auto renderer = globals::game::renderer;
 	auto device = globals::d3d::device;
 	auto context = globals::d3d::context;

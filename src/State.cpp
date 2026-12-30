@@ -13,6 +13,7 @@
 #include "CSEditor/SceneManager/SceneManager.h"
 #include "CSEditor/SceneManager/SceneSettingsManager.h"
 #include "Deferred.h"
+#include "EngineFixes/LODBlendRingFix.h"
 #include "EngineFixes/LandscapeSeamsFix.h"
 #include "EngineFixes/SunShadowMaskFix.h"
 #include "FeatureIssues.h"
@@ -40,7 +41,6 @@
 #include "Features/Skylighting.h"
 #include "Features/SnowCover.h"
 #include "Features/SnowDeformation.h"
-#include "Features/SoftBody.h"
 #include "Features/TerrainBlending.h"
 #include "Features/TerrainHelper.h"
 #include "Features/TreeWind.h"
@@ -367,8 +367,6 @@ void State::Draw(bool a_isCompute)
 			globals::features::treeWind.SetShaderResources(context);
 		}
 
-		if (globals::features::softBody.loaded)
-			globals::features::softBody.PreDraw();
 		if (globals::features::extendedMaterials.loaded) {
 			ZoneScopedN("ExtendedMaterials::PrepareHeightPyramids");
 			globals::features::extendedMaterials.PrepareHeightPyramids(context);
@@ -416,37 +414,6 @@ void State::Draw(bool a_isCompute)
 
 		updateShader = false;
 	}
-}
-
-bool State::BeginTessellation(ID3D11HullShader* a_hull, ID3D11DomainShader* a_domain, ID3D11Buffer* a_constants)
-{
-	auto* context = globals::d3d::context;
-	D3D11_PRIMITIVE_TOPOLOGY topology;
-	context->IAGetPrimitiveTopology(&topology);
-	if (topology != D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST)
-		return false;
-
-	context->HSSetShader(a_hull, nullptr, 0);
-	context->DSSetShader(a_domain, nullptr, 0);
-	context->HSSetConstantBuffers(0, 1, &a_constants);
-	context->DSSetConstantBuffers(0, 1, &a_constants);
-	// A hull shader only accepts patches. The vertex and index buffers are unchanged: each triangle of the list is read as one patch.
-	context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_3_CONTROL_POINT_PATCHLIST);
-	tessellating = true;
-	return true;
-}
-
-void State::EndTessellation()
-{
-	if (!tessellating)
-		return;
-	// The engine never binds a hull or domain shader, so it would not clear them for its next draw.
-	// BeginTessellation only replaced a triangle list.
-	auto* context = globals::d3d::context;
-	context->HSSetShader(nullptr, nullptr, 0);
-	context->DSSetShader(nullptr, nullptr, 0);
-	context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-	tessellating = false;
 }
 
 void State::Debug()
@@ -641,6 +608,7 @@ void State::Reset()
 
 	Feature::ForEachLoadedFeature("Reset", [](Feature* feature) { feature->Reset(); });
 	LandscapeSeamsFix::GetInstance().Reset();
+	LODBlendRingFix::GetInstance().Update();
 	SunShadowMaskFix::Update();
 
 	worldRenderedThisFrame = false;
@@ -889,7 +857,7 @@ void State::Load(bool a_allowReload)
 
 	// Before the layering below, so a newly applied default pack's Baseline and boot toggles take effect this launch.
 	auto packBootToggles = UnifiedPresetCatalog::GetSingleton().ApplyDefaultPackIfNew();
-	UnifiedPresetCatalog::GetSingleton().AutoEnableNewBaselines(defaultSettings, packBootToggles);
+	UnifiedPresetCatalog::GetSingleton().AutoEnableNewBaselines(packBootToggles);
 
 	// Step 3: Layer each feature's settings; the user's edits win over Baseline packs
 	BaselineManager::GetSingleton()->DiscoverFiles();
@@ -1354,10 +1322,13 @@ void State::ReapplySettingsLayers()
 	SceneSettingsManager::SceneLayerGuard sceneLayerGuard;
 	InvalidateEditsUnderBaselines();
 	for (auto* feature : Feature::GetFeatureList()) {
-		if (!feature->loaded || !feature->UsesMainSettings())
+		if (!feature->UsesMainSettings())
+			continue;
+		// Built for unloaded features too, as this reports the preset settings they skip.
+		json newBase = BuildFeatureBase(feature);
+		if (!feature->loaded)
 			continue;
 		auto& base = featureBases[feature->GetName()];
-		json newBase = BuildFeatureBase(feature);
 		if (newBase == base)
 			continue;
 
@@ -1789,9 +1760,10 @@ void State::ModifyShaderLookup(const RE::BSShader& a_shader, uint& a_vertexDescr
 				// Improved snow is unsupported (forced off in Reset), and Lighting.hlsl has no SNOW permutation.
 				a_pixelDescriptor &= ~((uint32_t)SIE::ShaderCache::LightingShaderFlags::Snow);
 
-				// MTLandLODBlend draws as MTLand: LOD terrain carries the real landscape layers (Extended
-				// Materials LodTerrain), so loaded terrain no longer fades to the LOD diffuse.
-				if (SIE::ShaderCache::GetLightingTechnique(a_pixelDescriptor) == SIE::ShaderCache::LightingShaderTechniques::MTLandLODBlend)
+				// LOD terrain that carries the real landscape layers (Extended Materials LodTerrain) matches loaded
+				// terrain, which then draws MTLandLODBlend as MTLand instead of fading to the LOD diffuse.
+				if (globals::features::extendedMaterials.ExtendsTerrainIntoLod() &&
+					SIE::ShaderCache::GetLightingTechnique(a_pixelDescriptor) == SIE::ShaderCache::LightingShaderTechniques::MTLandLODBlend)
 					a_pixelDescriptor = (a_pixelDescriptor & ~(0x3Fu << 24)) | ((uint32_t)SIE::ShaderCache::LightingShaderTechniques::MTLand << 24);
 
 				if (deferred->deferredPass || a_forceDeferred)

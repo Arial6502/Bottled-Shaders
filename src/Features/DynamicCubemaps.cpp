@@ -663,6 +663,10 @@ void DynamicCubemaps::SetupResources()
 	GetComputeShaderSpecularIrradiance();
 	GetComputeShaderBC6HEncode();
 
+	// Runs again whenever the engine remakes its render targets, as after minimising the window. These never change size.
+	if (envTexture)
+		return;
+
 	auto renderer = globals::game::renderer;
 	auto device = globals::d3d::device;
 
